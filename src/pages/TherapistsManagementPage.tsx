@@ -277,16 +277,38 @@ function TherapistsManagementPage() {
       return;
     }
 
+    // Prepare the updated therapist data
+    const updatedTherapistData = {
+      ...selectedTherapist,
+      ...editFormData,
+      // Ensure specialization is properly formatted as array
+      specialization: Array.isArray(editFormData.specialization) 
+        ? editFormData.specialization 
+        : typeof editFormData.specialization === 'string'
+        ? editFormData.specialization.split(',').map(s => s.trim()).filter(s => s)
+        : selectedTherapist.specialization
+    };
+
     // Update therapist in local state
     const updatedTherapists = therapists.map(t => 
-      t.id === selectedTherapist.id ? { ...t, ...editFormData } : t
+      t.id === selectedTherapist.id ? updatedTherapistData : t
     );
     setTherapists(updatedTherapists);
 
     // Update in registered users if it exists there
     const registeredUsers = JSON.parse(localStorage.getItem('mindcare_registered_users') || '[]');
     const updatedUsers = registeredUsers.map((u: any) => 
-      u.id === selectedTherapist.id ? { ...u, ...editFormData } : u
+      u.id === selectedTherapist.id ? { 
+        ...u, 
+        name: updatedTherapistData.name,
+        email: updatedTherapistData.email,
+        phone: updatedTherapistData.phone,
+        licenseNumber: updatedTherapistData.licenseNumber,
+        hourlyRate: updatedTherapistData.hourlyRate,
+        specialization: Array.isArray(updatedTherapistData.specialization) 
+          ? updatedTherapistData.specialization.join(', ')
+          : updatedTherapistData.specialization
+      } : u
     );
     localStorage.setItem('mindcare_registered_users', JSON.stringify(updatedUsers));
 
@@ -295,10 +317,12 @@ function TherapistsManagementPage() {
     const updatedServices = therapistServices.map((s: any) => 
       s.therapistId === selectedTherapist.id ? { 
         ...s, 
-        therapistName: editFormData.name || s.therapistName,
-        specialization: editFormData.specialization || s.specialization,
-        chargesPerSession: editFormData.hourlyRate || s.chargesPerSession,
-        bio: editFormData.bio || s.bio
+        therapistName: updatedTherapistData.name,
+        specialization: updatedTherapistData.specialization,
+        chargesPerSession: updatedTherapistData.hourlyRate,
+        bio: updatedTherapistData.bio,
+        qualification: updatedTherapistData.qualification || s.qualification,
+        experience: updatedTherapistData.experience || s.experience
       } : s
     );
     localStorage.setItem('mindcare_therapist_services', JSON.stringify(updatedServices));
@@ -308,9 +332,11 @@ function TherapistsManagementPage() {
     const updatedAvailableTherapists = availableTherapists.map((t: any) => 
       t.id === selectedTherapist.id ? { 
         ...t, 
-        name: editFormData.name || t.name,
-        specialization: editFormData.specialization || t.specialization,
-        hourlyRate: editFormData.hourlyRate || t.hourlyRate
+        name: updatedTherapistData.name,
+        title: updatedTherapistData.qualification || t.title,
+        specialization: updatedTherapistData.specialization,
+        hourlyRate: updatedTherapistData.hourlyRate,
+        bio: updatedTherapistData.bio
       } : t
     );
     localStorage.setItem('mindcare_therapists', JSON.stringify(updatedAvailableTherapists));
@@ -319,6 +345,9 @@ function TherapistsManagementPage() {
     setShowEditModal(false);
     setEditFormData({});
     setSelectedTherapist(null);
+    
+    // Refresh the therapists list to show updated data
+    loadTherapists();
   };
 
   const filteredTherapists = therapists.filter(therapist => {
@@ -668,6 +697,17 @@ function TherapistsManagementPage() {
                   <button
                     onClick={() => {
                       setSelectedTherapist(therapist);
+                      setEditFormData({
+                        name: therapist.name,
+                        email: therapist.email,
+                        phone: therapist.phone,
+                        hourlyRate: therapist.hourlyRate,
+                        experience: therapist.experience,
+                        licenseNumber: therapist.licenseNumber,
+                        specialization: therapist.specialization,
+                        bio: therapist.bio,
+                        qualification: therapist.qualification
+                      });
                       setShowEditModal(true);
                     }}
                     className="p-2 text-gray-500 hover:text-green-600 transition-colors"
@@ -898,7 +938,7 @@ function TherapistsManagementPage() {
                       </label>
                       <input
                         type="text"
-                        value={editFormData.name || selectedTherapist.name}
+                        value={editFormData.name || ''}
                         onChange={(e) => setEditFormData(prev => ({ ...prev, name: e.target.value }))}
                         className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
                           theme === 'dark'
@@ -915,7 +955,7 @@ function TherapistsManagementPage() {
                       </label>
                       <input
                         type="email"
-                        value={editFormData.email || selectedTherapist.email}
+                        value={editFormData.email || ''}
                         onChange={(e) => setEditFormData(prev => ({ ...prev, email: e.target.value }))}
                         className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
                           theme === 'dark'
@@ -935,7 +975,7 @@ function TherapistsManagementPage() {
                       </label>
                       <input
                         type="tel"
-                        value={editFormData.phone || selectedTherapist.phone}
+                        value={editFormData.phone || ''}
                         onChange={(e) => setEditFormData(prev => ({ ...prev, phone: e.target.value }))}
                         className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
                           theme === 'dark'
@@ -954,7 +994,7 @@ function TherapistsManagementPage() {
                         type="number"
                         min="50"
                         max="500"
-                        value={editFormData.hourlyRate || selectedTherapist.hourlyRate}
+                        value={editFormData.hourlyRate || ''}
                         onChange={(e) => setEditFormData(prev => ({ ...prev, hourlyRate: parseInt(e.target.value) }))}
                         className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
                           theme === 'dark'
@@ -973,7 +1013,7 @@ function TherapistsManagementPage() {
                     </label>
                     <input
                       type="text"
-                      value={editFormData.experience || selectedTherapist.experience}
+                      value={editFormData.experience || ''}
                       onChange={(e) => setEditFormData(prev => ({ ...prev, experience: e.target.value }))}
                       placeholder="e.g., 8 years"
                       className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
@@ -992,7 +1032,7 @@ function TherapistsManagementPage() {
                     </label>
                     <input
                       type="text"
-                      value={editFormData.licenseNumber || selectedTherapist.licenseNumber}
+                      value={editFormData.licenseNumber || ''}
                       onChange={(e) => setEditFormData(prev => ({ ...prev, licenseNumber: e.target.value }))}
                       className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 ${
                         theme === 'dark'
@@ -1012,10 +1052,7 @@ function TherapistsManagementPage() {
                       type="text"
                       value={Array.isArray(editFormData.specialization) 
                         ? editFormData.specialization.join(', ') 
-                        : editFormData.specialization || 
-                          (Array.isArray(selectedTherapist.specialization) 
-                            ? selectedTherapist.specialization.join(', ') 
-                            : selectedTherapist.specialization)
+                        : editFormData.specialization || ''
                       }
                       onChange={(e) => setEditFormData(prev => ({ 
                         ...prev, 
@@ -1037,7 +1074,7 @@ function TherapistsManagementPage() {
                       Bio
                     </label>
                     <textarea
-                      value={editFormData.bio || selectedTherapist.bio}
+                      value={editFormData.bio || ''}
                       onChange={(e) => setEditFormData(prev => ({ ...prev, bio: e.target.value }))}
                       rows={4}
                       className={`w-full px-4 py-3 rounded-xl border focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none ${
